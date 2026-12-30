@@ -14,15 +14,20 @@
   },
   "bundle": {
     "active": true,
-    "shortDescription": " 多账号隔离切换器与多账号群聊桌面客户端",
-    "targets": ["nsis"],
+    "shortDescription": "Gestor de multiples cuentas para cualquier sitio web, con contenedores aislados por cuenta",
+    "targets": [
+      "nsis"
+    ],
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "installerHooks": "nsis/hooks.nsh",
         "displayLanguageSelector": false,
-        "languages": ["SimpChinese", "TradChinese", "English", "Russian", "Vietnamese", "Indonesian"]
+        "languages": [
+          "Spanish",
+          "English"
+        ]
       }
     },
     "icon": [

@@ -194,7 +194,7 @@ function renderSidebar(): string {
   return `<aside class="sidebar accounts-sidebar ${iconOnly ? "compact icon-only" : ""}" style="width:${w}px;min-width:${w}px">
     <div class="sidebar-head">
       <div class="sites-bar">
-        <button class="btn sm" id="btn-sites-menu">${L("Sitios", "Sites", "站点")} (${snapshot.sites.length}) ▾</button>
+        <button class="btn sm" id="btn-sites-menu" title="${L("Sitios", "Sites", "站点")}">${ICO.globe}<span class="btn-label"> ${L("Sitios", "Sites", "站点")} (${snapshot.sites.length}) ▾</span></button>
         <button class="btn sm" id="btn-add-site" title="${L("Añadir sitio", "Add site", "添加站点")}">${ICO.plus}</button>
         <span style="flex:1"></span>
         <button class="btn sm" id="btn-sidebar-compact" title="${sidebarCompact ? L("Expandir barra", "Expand sidebar", "展开") : L("Compactar barra", "Compact sidebar", "收起")}">${sidebarCompact ? "»" : "«"}</button>
@@ -213,8 +213,8 @@ function renderSidebar(): string {
         `<div class="hint-text" style="padding:16px">${snapshot.accounts.length ? L("Sin resultados.", "No results.", "无结果。") : L("Aún no hay cuentas. Añade la primera con el botón de arriba.", "No accounts yet. Add the first one above.", "暂无账号。")}</div>`}
     </div>
     <div class="sidebar-foot">
-      <button class="btn sm" id="btn-warmup" title="${L("Precargar cuentas", "Warm up accounts", "预热账号")}">${ICO.zap}${sidebarCompact ? "" : ` ${L("Precargar", "Warm up", "预热")}`}</button>
-      <button class="btn sm" id="btn-free-mem" title="${L("Liberar memoria", "Free memory", "释放内存")}">${sidebarCompact ? "🧹" : L("Liberar memoria", "Free memory", "释放内存")}</button>
+      <button class="btn sm" id="btn-warmup" title="${L("Precargar cuentas", "Warm up accounts", "预热账号")}">${ICO.zap}<span class="btn-label"> ${L("Precargar", "Warm up", "预热")}</span></button>
+      <button class="btn sm" id="btn-free-mem" title="${L("Liberar memoria", "Free memory", "释放内存")}">${ICO.trash}<span class="btn-label"> ${L("Liberar memoria", "Free memory", "释放内存")}</span></button>
     </div>
     <div class="sidebar-resize" id="sidebar-resize" title="${L("Arrastra para cambiar el ancho", "Drag to resize", "拖动调整宽度")}"></div>
   </aside>`;
@@ -481,7 +481,7 @@ function render(): void {
   const dlWidget = downloadToast ? `<div class="download-widget">
       <div class="download-widget-info"><strong>${L("Descarga terminada", "Download finished", "下载完成")}</strong><span>${esc(downloadToast.filename)}</span></div>
       <button class="btn sm primary" id="btn-dl-widget-open">${L("Abrir", "Open", "打开")}</button>
-      <button class="btn sm" id="btn-dl-widget-close">✕</button>
+      <button class="btn sm" id="btn-dl-widget-close">${ICO.close}</button>
     </div>` : "";
   const html = `<div class="app-frame">${renderTopBar()}${notice}
     <div class="workspace">${miniMode ? "" : renderSidebar()}${stage}</div></div>${dlWidget}${renderModal()}`;

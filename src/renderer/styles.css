@@ -5794,8 +5794,6 @@ code {
 .accounts-sidebar.icon-only .sidebar-head { padding: 8px 6px 4px; align-items: center; }
 .accounts-sidebar.icon-only .sites-bar { flex-direction: column; gap: 6px; }
 .accounts-sidebar.icon-only .sites-bar .btn { padding: 6px 8px; }
-.accounts-sidebar.icon-only #btn-sites-menu { font-size: 0; }
-.accounts-sidebar.icon-only #btn-sites-menu::before { content: "🌐"; font-size: 15px; }
 .accounts-sidebar.icon-only .sites-menu { position: absolute; left: 72px; top: 8px; width: 220px; z-index: 60; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
 .accounts-sidebar.icon-only .group-search-box,
 .accounts-sidebar.icon-only .chip-row,
@@ -5806,6 +5804,5 @@ code {
 .accounts-sidebar.icon-only .acc-head { justify-content: center; }
 .accounts-sidebar.icon-only .acc-card { justify-content: center; padding: 8px 4px; width: 52px; }
 .accounts-sidebar.icon-only .sidebar-foot { flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; }
-.accounts-sidebar.icon-only .sidebar-foot .btn { font-size: 0; padding: 7px 10px; }
-.accounts-sidebar.icon-only #btn-warmup::after { content: "⚡"; font-size: 14px; }
-.accounts-sidebar.icon-only #btn-free-mem::after { content: "🧹"; font-size: 14px; }
+.accounts-sidebar.icon-only .sidebar-foot .btn { padding: 7px 10px; }
+.accounts-sidebar.icon-only .btn-label { display: none; }
