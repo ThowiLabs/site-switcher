@@ -22,6 +22,7 @@ let sidebarCollapsed = false;
 let sidebarWidth = Number(localStorage.getItem("site_sidebar_w") || 284) || 284;
 let sidebarCompact = localStorage.getItem("site_sidebar_compact") === "1";
 let sitesMenuOpen = false;
+let ghMethod: "app" | "token" = "app";
 let downloadToast: { id: string; filename: string; path: string } | null = null;
 let downloadToastTimer: number | null = null;
 const seenFinishedDownloads = new Set<string>();
@@ -197,7 +198,6 @@ function renderSidebar(): string {
         <button class="btn sm" id="btn-sites-menu" title="${L("Sitios", "Sites", "站点")}">${ICO.globe}<span class="btn-label"> ${L("Sitios", "Sites", "站点")} (${snapshot.sites.length}) ▾</span></button>
         <button class="btn sm" id="btn-add-site" title="${L("Añadir sitio", "Add site", "添加站点")}">${ICO.plus}</button>
         <span style="flex:1"></span>
-        <button class="btn sm" id="btn-sidebar-compact" title="${sidebarCompact ? L("Expandir barra", "Expand sidebar", "展开") : L("Compactar barra", "Compact sidebar", "收起")}">${sidebarCompact ? "»" : "«"}</button>
       </div>
       ${sitesMenuOpen ? `<div class="sites-menu">${siteRows}</div>` : ""}
       <div class="group-search-box" style="margin-top:8px">${ICO.search}
@@ -233,15 +233,17 @@ function renderAccountsStage(): string {
       <button class="btn sm" id="btn-zoom-out">−</button>
       <button class="btn sm" id="btn-zoom-in">+</button>
     </div>` : "";
-  const empty = !acc ? `<div class="centered-canvas"><div class="atelier-card">
-      <div class="atelier-kicker">SiteSwitcher</div>
+  const empty = !acc ? `<div class="home-canvas"><div class="home-card">
+      <div class="home-logo">${BRAND_LOGO_SVG}</div>
+      <div class="home-kicker">SiteSwitcher</div>
       <h2>${L("Gestiona varias cuentas de cualquier sitio", "Manage multiple accounts for any site", "管理任意站点的多账号")}</h2>
-      <p class="hint-text">${L("Cada cuenta vive en su propio contenedor aislado: cookies, sesión y almacenamiento separados. Elige un sitio, crea cuentas y cambia entre ellas al instante.", "Each account lives in its own isolated container: separate cookies, session and storage. Pick a site, create accounts and switch instantly.", "每个账号都有独立容器。")}</p>
-      <div class="atelier-actions">
+      <p class="home-desc">${L("Cada cuenta vive en su propio contenedor aislado: cookies, sesión y almacenamiento separados. Elige un sitio, crea cuentas y cambia entre ellas al instante, sin cerrar ninguna.", "Each account lives in its own isolated container: separate cookies, session and storage. Pick a site, create accounts and switch instantly without closing any.", "每个账号都有独立容器。")}</p>
+      <div class="home-actions">
         <button class="btn primary" id="btn-add-account-empty">${ICO.plus} ${L("Añadir cuenta", "Add account", "添加账号")}</button>
         <button class="btn" id="btn-add-site-empty">${ICO.plus} ${L("Añadir sitio", "Add site", "添加站点")}</button>
       </div>
-      <p class="hint-text">${L("Nota: algunos sitios bloquean el inicio de sesión en webviews (p. ej. OAuth de Google) o exigen passkeys/DRM; en esos casos importa las cookies de tu navegador.", "Note: some sites block sign-in inside webviews (e.g. Google OAuth) or require passkeys/DRM; import cookies from your browser then.", "注意：部分站点会拦截 webview 登录。")}</p>
+      <div class="home-sites">${snapshot.sites.map((st) => `<span class="home-site-chip"><span style="color:${esc(st.color)}">●</span> ${esc(st.name)}</span>`).join("")}</div>
+      <p class="home-note">${L("Nota: algunos sitios bloquean el inicio de sesión en webviews (p. ej. OAuth de Google) o exigen passkeys/DRM; en esos casos importa las cookies de tu navegador.", "Note: some sites block sign-in inside webviews (e.g. Google OAuth) or require passkeys/DRM; import cookies from your browser then.", "注意：部分站点会拦截 webview 登录。")}</p>
     </div></div>` : "";
   return `<main class="stage">${toolbar}${empty}</main>`;
 }
@@ -253,6 +255,7 @@ function field(label: string, inner: string, hint = ""): string {
 function renderSyncStage(): string {
   if (!snapshot) return "";
   const dav = snapshot.settings.webdav;
+  const gh = snapshot.settings.github || { token: "", repo: "site-switcher-backups", filename: "site-switcher-backup.sitebackup" };
   return `<main class="stage"><div class="stage-body" style="overflow:auto;padding:20px;max-width:760px;margin:0 auto;width:100%">
     <h2>${L("Respaldo y migración", "Backup & migrate", "备份与迁移")}</h2>
     <section class="panel-card">
@@ -264,6 +267,29 @@ function renderSyncStage(): string {
         <button class="btn" id="btn-import-backup">${ICO.upload} ${L("Importar respaldo", "Import backup", "导入备份")}</button>
         <button class="btn" id="btn-import-legacy">${L("Importar exportación antigua (Chrome)", "Import legacy Chrome export", "导入旧版导出")}</button>
       </div>
+    </section>
+    <section class="panel-card">
+      <div class="panel-card-title">GitHub</div>
+      <p class="panel-card-desc">${L("Guarda el respaldo cifrado en un repo privado de GitHub. Cada subida es un commit con la fecha del respaldo, así el historial de commits es tu historial de respaldos. Si el repo no existe, se crea privado automáticamente.", "Store the encrypted backup in a private GitHub repo. Each upload is a commit dated with the backup, so commit history is your backup history. If the repo does not exist it is created private automatically.", "将加密备份存入 GitHub 私有仓库。")}</p>
+      <div class="card-actions" role="tablist">
+        <button class="btn sm ${ghMethod === "app" ? "primary" : ""}" id="gh-method-app">${L("Conectar con GitHub", "Connect with GitHub", "连接 GitHub")}</button>
+        <button class="btn sm ${ghMethod === "token" ? "primary" : ""}" id="gh-method-token">${L("Usar un token", "Use a token", "使用令牌")}</button>
+      </div>
+      ${ghMethod === "app" ? `
+      ${gh.token && gh.appSlug ? `<p class="hint-text">${L(`Conectado con GitHub${gh.login ? ` como ${esc(gh.login)}` : ""} (app ${esc(gh.appName || gh.appSlug)}).`, `Connected to GitHub${gh.login ? ` as ${esc(gh.login)}` : ""}.`, "已连接 GitHub。")}</p>` : `<p class="hint-text">${L("Un clic y GitHub hace el resto: se crea tu GitHub App, la instalas en tu cuenta y autorizas. Sin rellenar formularios ni pegar claves.", "One click and GitHub does the rest: your GitHub App is created, you install it and authorize. No forms, no keys to paste.", "")}</p>`}
+      <div class="card-actions">
+        <button class="btn primary" id="btn-gh-connect">${gh.token && gh.appSlug ? L("Volver a conectar", "Reconnect", "") : L("Conectar con GitHub", "Connect with GitHub", "连接 GitHub")}</button>
+      </div>
+      <input type="hidden" id="gh-token" value="${esc(gh.token)}" />` : `
+      ${field(L("Token de GitHub (fine-grained, permiso Contents en el repo)", "GitHub token (fine-grained, Contents permission)", "GitHub 令牌"), `<input class="input" id="gh-token" type="password" value="${esc(gh.token)}" placeholder="github_pat_…" />`, L("Créalo en github.com → Settings → Developer settings → Fine-grained tokens. El archivo subido va cifrado con tu contraseña de respaldo.", "Create it at github.com → Settings → Developer settings → Fine-grained tokens. The uploaded file is encrypted with your backup password.", ""))}`}
+      ${field(L("Repo (usuario/nombre, o solo nombre)", "Repo (owner/name, or just name)", "仓库"), `<input class="input" id="gh-repo" value="${esc(gh.repo)}" placeholder="site-switcher-backups" />`)}
+      ${field(L("Nombre de archivo", "File name", "文件名"), `<input class="input" id="gh-file" value="${esc(gh.filename)}" />`)}
+      <div class="card-actions">
+        <button class="btn" id="btn-gh-test">${L("Probar token", "Test token", "测试令牌")}</button>
+        <button class="btn primary" id="btn-gh-push">${ICO.upload} ${L("Subir respaldo a GitHub", "Upload backup to GitHub", "上传到 GitHub")}</button>
+        <button class="btn" id="btn-gh-pull">${ICO.download} ${L("Bajar y fusionar", "Download & merge", "下载合并")}</button>
+      </div>
+      <p class="hint-text">${L("Usa la misma contraseña de respaldo de arriba para cifrar el archivo.", "The backup password above encrypts the file.", "")}</p>
     </section>
     <section class="panel-card">
       <div class="panel-card-title">WebDAV</div>
@@ -610,11 +636,6 @@ function bindEvents(): void {
     lastHtml = ""; render();
   });
   on("btn-sites-menu", "click", () => { sitesMenuOpen = !sitesMenuOpen; lastHtml = ""; render(); });
-  on("btn-sidebar-compact", "click", () => {
-    sidebarCompact = !sidebarCompact;
-    try { localStorage.setItem("site_sidebar_compact", sidebarCompact ? "1" : "0"); } catch { /* ignore */ }
-    lastHtml = ""; render();
-  });
   const resizeHandle = document.getElementById("sidebar-resize");
   resizeHandle?.addEventListener("mousedown", (e) => {
     e.preventDefault();
@@ -714,6 +735,25 @@ function bindEvents(): void {
   on("btn-import-legacy", "click", async () => {
     const r = await runAction(() => api.importLegacyChromeExport());
     if (r) showToast(L(`${r.imported} cuentas importadas`, `${r.imported} accounts imported`, `已导入 ${r.imported} 个账号`));
+  });
+    const ghCfg = () => ({ ...(snapshot?.settings.github || {}), token: val("gh-token"), repo: val("gh-repo") || "site-switcher-backups", filename: val("gh-file") || "site-switcher-backup.sitebackup" });
+  on("gh-method-app", "click", () => { ghMethod = "app"; lastHtml = ""; render(); });
+  on("gh-method-token", "click", () => { ghMethod = "token"; lastHtml = ""; render(); });
+  on("btn-gh-connect", "click", async () => {
+    const r = await runAction(() => api.githubConnect());
+    if (r) showToast(L("Se abrió GitHub en tu navegador: sigue los pasos ahí y vuelve aquí", "GitHub opened in your browser: follow the steps there and come back", ""));
+  });
+  on("btn-gh-test", "click", async () => {
+    const r = await runAction(() => api.testGitHub(ghCfg()));
+    if (r) showToast(L(`Token válido: ${r.login}`, `Valid token: ${r.login}`, `令牌有效：${r.login}`));
+  });
+  on("btn-gh-push", "click", async () => {
+    const r = await runAction(() => api.pushGitHub(ghCfg(), val("sync-pass")));
+    if (r) showToast(L(`Respaldo subido a ${r.repo} (${r.commitMessage})`, `Backup uploaded to ${r.repo}`, "已上传"));
+  });
+  on("btn-gh-pull", "click", async () => {
+    const r = await runAction(() => api.pullGitHub(ghCfg(), val("sync-pass")));
+    if (r) showToast(L("Respaldo de GitHub fusionado", "GitHub backup merged", "已合并"));
   });
   on("btn-dav-test", "click", async () => {
     const r = await runAction(() => api.testWebDav(davCfg()));

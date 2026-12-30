@@ -7,7 +7,7 @@ use crate::crypto_backup::{
 use crate::models::{
   load_store, now_ms, save_store_atomic, AccountPageError, BackupPayload, CookieSpec,
   DownloadItemRecord, ManagerSnapshot, AccountRecord, SiteRecord, StoreFile, SyncImportSummary,
-  UpdateState, WebDavConfig, WindowBounds,
+  GitHubSyncConfig, UpdateState, WebDavConfig, WindowBounds,
 };
 use crate::site_scripts;
 use crate::proxy_relay::{parse_authenticated_upstream, ProxyRelay};
@@ -1358,7 +1358,7 @@ impl AppManager {
           }
         }
 
-        let mgr = Arc::clone(self);
+    let mgr = Arc::clone(self);
         let app_c = app.clone();
         tauri::async_runtime::spawn(async move {
           let early_finished = mgr
@@ -1535,7 +1535,7 @@ impl AppManager {
           return true;
         };
 
-        let mgr = Arc::clone(self);
+    let mgr = Arc::clone(self);
         let app_c = app.clone();
         tauri::async_runtime::spawn(async move {
           let updated = {
@@ -2851,8 +2851,227 @@ impl AppManager {
         Ok(json!({ "snapshot": snap, "summary": summary }))
       }
 
+      "githubConnect" => {
+        self.start_github_connect(app).await?;
+        Ok(Value::Bool(true))
+      }
+
+      "testGitHub" => {
+        let cfg: GitHubSyncConfig = serde_json::from_value(arg0).map_err(|_| "Configuración de GitHub no válida")?;
+        let login = crate::github_sync::github_whoami(&cfg).await?;
+        Ok(json!({ "login": login }))
+      }
+
+      "pushGitHub" => {
+        let mut cfg: GitHubSyncConfig = serde_json::from_value(arg0).map_err(|_| "Configuración de GitHub no válida")?;
+        let pass = arg1.as_str().unwrap_or("");
+        // Si el repo viene sin usuario, completarlo con el login del token.
+        if !cfg.repo.contains('/') {
+          let login = crate::github_sync::github_whoami(&cfg).await?;
+          cfg.repo = format!("{login}/{}", cfg.repo.trim().trim_matches('/'));
+        }
+        {
+          let mut st = self.inner.lock().await;
+          st.store.settings.github = cfg.clone();
+          save_store_atomic(&st.store, &st.store_path);
+        }
+        self.emit_snapshot(app).await;
+        let payload = self.build_backup_payload(app).await;
+        let res = crate::github_sync::push_github_backup(&cfg, &payload, pass).await?;
+        {
+          let mut st = self.inner.lock().await;
+          st.notice = Some(format!(
+            "{} cuentas respaldadas en GitHub ({}){}",
+            res.account_count,
+            res.repo,
+            if res.created_repo { " — repo privado creado" } else { "" }
+          ));
+        }
+        self.emit_snapshot(app).await;
+        Ok(serde_json::to_value(res).unwrap())
+      }
+
+      "pullGitHub" => {
+        let mut cfg: GitHubSyncConfig = serde_json::from_value(arg0).map_err(|_| "Configuración de GitHub no válida")?;
+        let pass = arg1.as_str().unwrap_or("");
+        if !cfg.repo.contains('/') {
+          let login = crate::github_sync::github_whoami(&cfg).await?;
+          cfg.repo = format!("{login}/{}", cfg.repo.trim().trim_matches('/'));
+        }
+        {
+          let mut st = self.inner.lock().await;
+          st.store.settings.github = cfg.clone();
+          save_store_atomic(&st.store, &st.store_path);
+        }
+        self.emit_snapshot(app).await;
+        let payload = crate::github_sync::pull_github_backup(&cfg, pass).await?;
+        let summary = self.merge_backup_payload(app, payload).await;
+        let snap = self.persist_and_emit(app).await;
+        Ok(json!({ "snapshot": snap, "summary": summary }))
+      }
+
       _ => Err(format!("Método desconocido: {method}")),
     }
+  }
+
+
+  /// Flujo de conexión con GitHub igual que ThowiLabs-MCP: GitHub App por
+  /// manifiesto (un clic), instalación y autorización de usuario, con un
+  /// servidor local temporal en 127.0.0.1 para los callbacks.
+  async fn start_github_connect(self: &Arc<Self>, app: &AppHandle) -> Result<(), String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+      .await
+      .map_err(|e| format!("No se pudo abrir el puerto local: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let base = format!("http://127.0.0.1:{port}");
+    let state = uuid::Uuid::new_v4().to_string();
+    let suffix = &state[..8];
+    let manifest = json!({
+      "name": format!("SiteSwitcher {suffix}"),
+      "url": "https://github.com/ThowiLabs/site-switcher",
+      "redirect_url": format!("{base}/manifest/callback"),
+      "callback_urls": [format!("{base}/user/callback")],
+      "setup_url": format!("{base}/setup"),
+      "description": "GitHub App de SiteSwitcher para guardar respaldos cifrados en un repo privado.",
+      "public": false,
+      "default_permissions": { "contents": "write", "administration": "write" },
+      "request_oauth_on_install": false,
+      "setup_on_update": false,
+    })
+    .to_string();
+    let mgr = Arc::clone(self);
+    let app_handle = app.clone();
+    let base_task = base.clone();
+    tokio::spawn(async move {
+      let deadline = std::time::Instant::now() + Duration::from_secs(3600);
+      loop {
+        if std::time::Instant::now() > deadline {
+          break;
+        }
+        let accept = tokio::time::timeout(Duration::from_secs(30), listener.accept()).await;
+        let Ok(Ok((mut sock, _))) = accept else { continue };
+        let mut buf = vec![0u8; 8192];
+        let n = sock.read(&mut buf).await.unwrap_or(0);
+        let req = String::from_utf8_lossy(&buf[..n]).to_string();
+        let target = req
+          .lines()
+          .next()
+          .and_then(|l| l.split_whitespace().nth(1))
+          .unwrap_or("/")
+          .to_string();
+        let parsed = Url::parse(&format!("http://127.0.0.1{target}")).ok();
+        let path = parsed.as_ref().map(|u| u.path().to_string()).unwrap_or_default();
+        let query: HashMap<String, String> = parsed
+          .as_ref()
+          .map(|u| u.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect())
+          .unwrap_or_default();
+        let respond = |status: &str, body: String| {
+          format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+        };
+        let redirect = |loc: &str| {
+          format!("HTTP/1.1 303 See Other\r\nLocation: {loc}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        };
+        let page = |title: &str, text: &str| {
+          format!("<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>{title}</title><body style=\"font-family:system-ui;background:#0b1220;color:#e5edf7;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"text-align:center;max-width:420px;padding:24px\"><h1>{title}</h1><p>{text}</p></div></body></html>")
+        };
+        let mut done = false;
+        let out = if path == "/start" {
+          let esc = manifest.replace('&', "&amp;").replace('"', "&quot;");
+          respond("200 OK", format!(
+            "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Conectar con GitHub</title><body style=\"font-family:system-ui;background:#0b1220;color:#e5edf7;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"text-align:center\"><h1>Conectando con GitHub…</h1><p>Un momento.</p><form id=\"f\" method=\"post\" action=\"https://github.com/settings/apps/new?state={state}\"><input type=\"hidden\" name=\"manifest\" value=\"{esc}\"></form><script>document.getElementById('f').submit()</script></div></body></html>"
+          ))
+        } else if path == "/manifest/callback" {
+          if query.get("state").map(|v| v.as_str()) != Some(state.as_str()) {
+            respond("403 Forbidden", page("Error", "Estado no válido. Vuelve a SiteSwitcher e inténtalo de nuevo."))
+          } else if let Some(code) = query.get("code") {
+            match crate::github_sync::convert_manifest(code).await {
+              Ok(conv) => {
+                {
+                  let mut st = mgr.inner.lock().await;
+                  let gh = &mut st.store.settings.github;
+                  gh.app_id = conv.id;
+                  gh.app_slug = conv.slug.clone();
+                  gh.app_name = conv.name.clone();
+                  gh.client_id = conv.client_id.clone();
+                  gh.client_secret = conv.client_secret.clone();
+                  gh.pem = conv.pem.clone();
+                  gh.login = conv.owner_login.clone();
+                  save_store_atomic(&st.store, &st.store_path);
+                }
+                redirect(&format!("https://github.com/apps/{}/installations/new?state={state}", conv.slug))
+              }
+              Err(e) => respond("502 Bad Gateway", page("Error", &e)),
+            }
+          } else {
+            respond("400 Bad Request", page("Error", "GitHub no devolvió el código."))
+          }
+        } else if path == "/setup" {
+          if query.get("state").map(|v| v.as_str()) != Some(state.as_str()) {
+            respond("403 Forbidden", page("Error", "Estado no válido."))
+          } else {
+            let installation_id: i64 = query
+              .get("installation_id")
+              .and_then(|v| v.parse().ok())
+              .unwrap_or(0);
+            let client_id = {
+              let mut st = mgr.inner.lock().await;
+              st.store.settings.github.installation_id = installation_id;
+              save_store_atomic(&st.store, &st.store_path);
+              st.store.settings.github.client_id.clone()
+            };
+            redirect(&format!(
+              "https://github.com/login/oauth/authorize?client_id={client_id}&redirect_uri={}&state={state}",
+              urlencoding(&format!("{base_task}/user/callback"))
+            ))
+          }
+        } else if path == "/user/callback" {
+          if query.get("state").map(|v| v.as_str()) != Some(state.as_str()) {
+            respond("403 Forbidden", page("Error", "Estado no válido."))
+          } else if let Some(code) = query.get("code") {
+            let (client_id, client_secret) = {
+              let st = mgr.inner.lock().await;
+              (
+                st.store.settings.github.client_id.clone(),
+                st.store.settings.github.client_secret.clone(),
+              )
+            };
+            match crate::github_sync::exchange_user_code(
+              &client_id,
+              &client_secret,
+              code,
+              &format!("{base_task}/user/callback"),
+            )
+            .await
+            {
+              Ok(token) => {
+                {
+                  let mut st = mgr.inner.lock().await;
+                  st.store.settings.github.token = token;
+                  st.notice = Some("Conectado con GitHub".into());
+                  save_store_atomic(&st.store, &st.store_path);
+                }
+                mgr.emit_snapshot(&app_handle).await;
+                done = true;
+                respond("200 OK", page("Conectado con GitHub", "Ya puedes cerrar esta pestaña y volver a SiteSwitcher."))
+              }
+              Err(e) => respond("502 Bad Gateway", page("Error", &e)),
+            }
+          } else {
+            respond("400 Bad Request", page("Error", "GitHub no devolvió el código."))
+          }
+        } else {
+          respond("404 Not Found", page("No encontrado", ""))
+        };
+        let _ = sock.write_all(out.as_bytes()).await;
+        let _ = sock.shutdown().await;
+        if done {
+          break;
+        }
+      }
+    });
+    let _ = open::that(format!("{base}/start"));
+    Ok(())
   }
 
   async fn active_site_webview(&self, app: &AppHandle) -> Option<tauri::Webview> {
@@ -3457,4 +3676,15 @@ mod tests {
     let ftp = Url::parse("ftp://127.0.0.1:21").unwrap();
     assert_eq!(AppManager::build_account_browser_args(Some(&ftp)), base);
   }
+}
+
+fn urlencoding(s: &str) -> String {
+  let mut out = String::new();
+  for b in s.bytes() {
+    match b {
+      b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+      _ => out.push_str(&format!("%{b:02X}")),
+    }
+  }
+  out
 }

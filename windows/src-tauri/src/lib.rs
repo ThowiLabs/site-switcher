@@ -1,4 +1,5 @@
 mod crypto_backup;
+mod github_sync;
 mod manager;
 mod models;
 mod site_scripts;

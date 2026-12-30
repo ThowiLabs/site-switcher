@@ -111,6 +111,46 @@ pub struct WebDavConfig {
   pub filename: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubSyncConfig {
+  #[serde(default)]
+  pub token: String,
+  #[serde(default)]
+  pub app_id: i64,
+  #[serde(default)]
+  pub app_slug: String,
+  #[serde(default)]
+  pub app_name: String,
+  #[serde(default)]
+  pub client_id: String,
+  #[serde(default)]
+  pub client_secret: String,
+  #[serde(default)]
+  pub pem: String,
+  #[serde(default)]
+  pub installation_id: i64,
+  #[serde(default)]
+  pub login: String,
+  #[serde(default = "default_github_repo")]
+  pub repo: String,
+  #[serde(default = "default_github_file")]
+  pub filename: String,
+}
+
+impl Default for GitHubSyncConfig {
+  fn default() -> Self {
+    Self { token: String::new(), app_id: 0, app_slug: String::new(), app_name: String::new(), client_id: String::new(), client_secret: String::new(), pem: String::new(), installation_id: 0, login: String::new(), repo: default_github_repo(), filename: default_github_file() }
+  }
+}
+
+fn default_github_repo() -> String {
+  "site-switcher-backups".to_string()
+}
+fn default_github_file() -> String {
+  "site-switcher-backup.sitebackup".to_string()
+}
+
 fn default_dav_file() -> String {
   "site-switcher-sync.sitebackup".to_string()
 }
@@ -186,6 +226,8 @@ pub struct AppSettings {
   pub download_dir: String,
   #[serde(default)]
   pub webdav: WebDavConfig,
+  #[serde(default)]
+  pub github: GitHubSyncConfig,
   #[serde(default = "default_true")]
   pub auto_check_updates: bool,
   #[serde(default)]
@@ -232,6 +274,7 @@ impl Default for AppSettings {
       silent_sync_interval_mins: 15,
       download_dir: String::new(),
       webdav: WebDavConfig::default(),
+      github: GitHubSyncConfig::default(),
       auto_check_updates: true,
       auto_warmup_on_start: false,
       window_bounds: None,

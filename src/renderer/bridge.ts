@@ -5,6 +5,8 @@ import type {
   ProxyTestResult,
   ResolvedLang,
   SyncImportSummary,
+  GitHubSyncConfig,
+  GitHubSyncResult,
   WebDavConfig,
   WebDavPushResult,
   WebDavTestResult,
@@ -115,6 +117,10 @@ export interface SiteDesktopApi {
     cfg: WebDavConfig,
     passphrase: string
   ) => Promise<{ snapshot: ManagerSnapshot; summary: SyncImportSummary }>;
+  githubConnect: () => Promise<boolean>;
+  testGitHub: (cfg: GitHubSyncConfig) => Promise<{ login: string }>;
+  pushGitHub: (cfg: GitHubSyncConfig, passphrase: string) => Promise<GitHubSyncResult>;
+  pullGitHub: (cfg: GitHubSyncConfig, passphrase: string) => Promise<{ snapshot: ManagerSnapshot; summary: SyncImportSummary }>;
   checkForUpdates: (silent?: boolean) => Promise<ManagerSnapshot>;
   installUpdate: () => Promise<ManagerSnapshot>;
 }
@@ -195,7 +201,15 @@ export function createNativeSiteApi(): SiteDesktopApi {
     testWebDav: (cfg) => invoke("testWebDav", cfg),
     pushWebDav: (cfg, passphrase) => invoke("pushWebDav", cfg, passphrase),
     pullWebDav: (cfg, passphrase) => invoke("pullWebDav", cfg, passphrase),
+    githubConnect: () => invoke("githubConnect"),
+    testGitHub: (cfg) => invoke("testGitHub", cfg),
+    pushGitHub: (cfg, passphrase) => invoke("pushGitHub", cfg, passphrase),
+    pullGitHub: (cfg, passphrase) => invoke("pullGitHub", cfg, passphrase),
     checkForUpdates: (silent) => invoke("checkForUpdates", Boolean(silent)),
     installUpdate: () => invoke("installUpdate"),
   };
+  githubConnect: () => Promise<boolean>;
+  testGitHub: (cfg: GitHubSyncConfig) => Promise<{ login: string }>;
+  pushGitHub: (cfg: GitHubSyncConfig, passphrase: string) => Promise<GitHubSyncResult>;
+  pullGitHub: (cfg: GitHubSyncConfig, passphrase: string) => Promise<{ snapshot: ManagerSnapshot; summary: unknown }>;
 }

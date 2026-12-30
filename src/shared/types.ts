@@ -77,6 +77,7 @@ export interface AppSettings {
   silentSyncIntervalMins: number;
   downloadDir?: string;
   webdav: WebDavConfig;
+  github?: GitHubSyncConfig;
   autoCheckUpdates?: boolean;
   autoWarmupOnStart?: boolean;
   nativeLanguage?: string;
@@ -184,4 +185,20 @@ export interface ManagerSnapshot {
   userDataDir: string;
   updateState?: UpdateState;
   downloads?: DownloadItemRecord[];
+}
+
+export interface GitHubSyncConfig {
+  token: string;
+  appId?: number;
+  appSlug?: string;
+  appName?: string;
+  login?: string;
+  repo: string;
+  filename: string;
+}
+export interface GitHubSyncResult {
+  repo: string;
+  commitMessage: string;
+  accountCount: number;
+  createdRepo: boolean;
 }
