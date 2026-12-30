@@ -314,6 +314,9 @@ class MainActivity : ComponentActivity() {
                         onCheckUpdate = { runCheckUpdate(silent = false) },
                         onInstallUpdate = { info -> runInstallUpdate(info) },
                         onOpenUrl = { url -> openExternalTrustedUrl(url) },
+                        sites = appState.sites,
+                        onAddSite = { editingSite = null; showSiteEditor = true },
+                        onEditSite = { site -> editingSite = site; showSiteEditor = true },
                     )
                 } else {
                     MainScreen(

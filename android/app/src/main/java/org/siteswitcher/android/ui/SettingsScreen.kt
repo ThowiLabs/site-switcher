@@ -24,7 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
@@ -62,6 +65,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.siteswitcher.android.BuildConfig
 import org.siteswitcher.android.data.AppSettings
+import org.siteswitcher.android.data.SiteRecord
 import org.siteswitcher.android.data.ReleaseUpdateInfo
 import org.siteswitcher.android.data.WebDavConfig
 import org.siteswitcher.android.ui.theme.AtelierOnline
@@ -89,6 +93,9 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onInstallUpdate: (ReleaseUpdateInfo) -> Unit,
     onOpenUrl: (String) -> Unit,
+    sites: List<SiteRecord> = emptyList(),
+    onAddSite: () -> Unit = {},
+    onEditSite: (SiteRecord) -> Unit = {},
 ) {
     var davUrl by remember(settings.webDav.url) { mutableStateOf(settings.webDav.url) }
     var davUser by remember(settings.webDav.username) { mutableStateOf(settings.webDav.username) }
@@ -173,6 +180,34 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
+                }
+            }
+
+
+            SettingsSectionCard(
+                icon = Icons.Default.Language,
+                title = AppLang.tr(locale, "站点", "Sites", "사이트", "Сайты"),
+                subtitle = AppLang.tr(locale, "管理账号所属的网站", "Manage the websites your accounts belong to", "계정 웹사이트 관리", "Управление сайтами аккаунтов"),
+            ) {
+                sites.forEach { site ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { onEditSite(site) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(site.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(site.homeUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onAddSite, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(AppLang.tr(locale, "添加站点", "Add site", "사이트 추가", "Добавить сайт"))
                 }
             }
 

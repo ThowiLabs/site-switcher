@@ -203,10 +203,6 @@ function renderSidebar(): string {
       <div class="group-search-box" style="margin-top:8px">${ICO.search}
         <input class="group-search-input" id="acc-search" placeholder="${L("Buscar cuenta / correo / sitio…", "Search account / email / site…", "筛选账号 / 邮箱…")}" value="${esc(accountSearch)}" />
       </div>
-      ${allTags.length ? `<div class="chip-row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
-        <button class="chip ${!selectedTag ? "active" : ""}" data-tag="">${L("Todas", "All", "全部")}</button>
-        ${allTags.map((t) => `<button class="chip tag-chip ${selectedTag === t ? "active" : ""}" data-tag="${esc(t)}" title="${esc(t)}">${esc(t)}</button>`).join("")}
-      </div>` : ""}
     </div>
     <div class="sidebar-body">
       ${accounts.length ? accounts.map((a, i) => renderAccountCard(a, i)).join("") :

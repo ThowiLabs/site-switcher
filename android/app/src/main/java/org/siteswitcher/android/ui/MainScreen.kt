@@ -208,30 +208,6 @@ fun MainScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        OutlinedButton(onClick = onAddSite, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Sitio")
-                        }
-                    }
-                    if (sites.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        sites.forEach { site ->
-                            Text(
-                                text = "${site.name} — ${site.homeUrl}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { onEditSite(site) }
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                            )
-                        }
-                    }
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider()
                     Spacer(Modifier.height(8.dp))
