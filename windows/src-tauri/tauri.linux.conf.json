@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "category": "Utility",
+    "shortDescription": "Gestor de multiples cuentas para sitios web configurables",
+    "longDescription": "SiteSwitcher mantiene varias cuentas de cualquier sitio web con sesion iniciada a la vez, cada una en su contenedor aislado, con proxy y zona horaria por cuenta y respaldo cifrado.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "section": "utils"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}

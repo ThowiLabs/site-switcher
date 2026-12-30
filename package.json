@@ -1,0 +1,25 @@
+{
+  "name": "site-switcher",
+  "version": "2.0.0",
+  "description": "SiteSwitcher - contenedor multi-cuenta de proposito general para sitios web configurables (Windows, Linux, Android)",
+  "scripts": {
+    "dev:ui": "vite",
+    "build:ui": "vite build",
+    "typecheck": "tsc -p tsconfig.renderer.json --noEmit",
+    "build:win": "npm run build:ui && cd windows && npx --yes @tauri-apps/cli@2 build --bundles nsis",
+    "build:linux": "npm run build:ui && cd windows && npx --yes @tauri-apps/cli@2 build --bundles deb,appimage"
+  },
+  "keywords": [
+    "account-manager",
+    "multi-account",
+    "webview",
+    "tauri",
+    "android"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
