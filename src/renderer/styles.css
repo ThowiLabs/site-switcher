@@ -5819,3 +5819,15 @@ code {
 .home-sites { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 18px; }
 .home-site-chip { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; opacity: .85; }
 .home-note { font-size: 12px; opacity: .55; line-height: 1.5; margin: 0; }
+/* Nada se sale del sidebar al redimensionar */
+.accounts-sidebar { overflow: hidden; }
+.accounts-sidebar .sidebar-head, .accounts-sidebar .sidebar-body, .accounts-sidebar .sidebar-foot { min-width: 0; max-width: 100%; overflow-x: hidden; }
+.accounts-sidebar .acc-card { max-width: 100%; overflow: hidden; box-sizing: border-box; }
+.accounts-sidebar .acc-head, .accounts-sidebar .acc-main { min-width: 0; }
+.accounts-sidebar .acc-name, .accounts-sidebar .acc-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accounts-sidebar .acc-ops { flex-wrap: wrap; max-width: 100%; }
+.accounts-sidebar .sites-bar { flex-wrap: wrap; max-width: 100%; }
+.accounts-sidebar .group-search-box { max-width: 100%; box-sizing: border-box; }
+.accounts-sidebar .group-search-input { min-width: 0; width: 100%; }
+.accounts-sidebar .sidebar-foot { flex-wrap: wrap; }
+.accounts-sidebar .sidebar-foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
